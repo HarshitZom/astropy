@@ -728,3 +728,87 @@ def test_read_html_unicode():
                 '</table>']
     dat = Table.read(table_in, format='ascii.html')
     assert np.all(dat['col1'] == ['Δ', 'Δ'])
+
+
+def test_write_table_html_formats_lambda():
+    """
+    Test that the HTML writer respects the formats parameter with lambda functions.
+    This tests the fix for the issue where formats was ignored for HTML output.
+    """
+    # Test with lambda formatting
+    t = Table([(1.23875234858e-24, 3.2348748432e-15), (2, 4)], names=('a', 'b'))
+    buffer_output = StringIO()
+    ascii.write(t, buffer_output, format='html', formats={"a": lambda x: f"{x:.2e}"})
+    output = buffer_output.getvalue()
+
+    # Check that the formatting was applied
+    assert '1.24e-24' in output
+    assert '3.23e-15' in output
+    # Make sure the full precision is NOT present
+    assert '1.23875234858e-24' not in output
+    assert '3.2348748432e-15' not in output
+
+
+def test_write_table_html_formats_string():
+    """
+    Test that the HTML writer respects the formats parameter with string format specifiers.
+    """
+    # Test with string format specifier
+    t = Table([(12.345, 67.891, 23.456)], names=('col1',))
+    buffer_output = StringIO()
+    ascii.write(t, buffer_output, format='html', formats={"col1": "%.1f"})
+    output = buffer_output.getvalue()
+
+    # Check that the formatting was applied
+    assert '12.3' in output or '12.4' in output  # Depending on rounding
+    assert '67.9' in output
+    assert '23.5' in output or '23.4' in output
+    # Make sure the full precision is NOT present
+    assert '12.345' not in output
+    assert '67.891' not in output
+    assert '23.456' not in output
+
+
+def test_write_table_html_formats_multiple_columns():
+    """
+    Test that the HTML writer respects the formats parameter for multiple columns.
+    """
+    # Test with multiple columns
+    t = Table([(1.23456, 2.34567), (9.87654, 8.76543), (111, 222)],
+              names=('a', 'b', 'c'))
+    buffer_output = StringIO()
+    ascii.write(t, buffer_output, format='html',
+                formats={"a": "%.2f", "b": lambda x: f"{x:.1e}", "c": "%d"})
+    output = buffer_output.getvalue()
+
+    # Check that formatting was applied to column 'a'
+    assert '1.23' in output
+    assert '2.35' in output
+    # Check that formatting was applied to column 'b'
+    assert '9.9e+00' in output or '9.9e+0' in output
+    assert '8.8e+00' in output or '8.8e+0' in output
+    # Check that formatting was applied to column 'c'
+    assert '>111<' in output  # Integer formatting
+    assert '>222<' in output
+
+
+def test_write_table_html_formats_multidimensional():
+    """
+    Test that the HTML writer respects formats for multidimensional columns.
+    """
+    col1 = [1, 2, 3]
+    col2 = [(1.234567, 2.345678), (3.456789, 4.567890), (5.678901, 6.789012)]
+    table = Table([col1, col2], names=('C1', 'C2'))
+
+    buffer_output = StringIO()
+    ascii.write(table, buffer_output, format='html',
+                formats={"C2": "%.2f"})
+    output = buffer_output.getvalue()
+
+    # Check that the formatting was applied to the multidimensional column
+    assert '1.23' in output
+    assert '2.35' in output
+    assert '3.46' in output
+    # Make sure full precision is NOT present
+    assert '1.234567' not in output
+    assert '2.345678' not in output
