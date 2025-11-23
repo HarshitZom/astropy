@@ -2656,6 +2656,62 @@ class TestHeaderFunctions(FitsTestCase):
         assert header.data_size == 40000
         assert header.data_size_padded == 40320
 
+    def test_float_card_with_shorter_str_representation(self):
+        """
+        Regression test for issue where floats were formatted with unnecessary
+        precision, causing comments to be truncated.
+
+        Before the fix, 0.009125 was formatted as '0.009124999999999999' (20 chars)
+        instead of '0.009125' (8 chars), unnecessarily consuming space and forcing
+        comment truncation in HIERARCH cards.
+        """
+        # Test with the problematic value from the issue
+        value = 0.009125
+        keyword = 'ESO IFM CL RADIUS'
+        comment = '[m] radius arround actuator to avoid'
+
+        # Create a HIERARCH card - this should not warn about truncation
+        card = fits.Card(f'HIERARCH {keyword}', value, comment)
+
+        # The card should be created without warnings about comment truncation
+        # The value should be represented as '0.009125', not '0.009124999999999999'
+        card_str = str(card)
+
+        # Verify the value is represented efficiently
+        assert '0.009125' in card_str
+        assert '0.009124999999999999' not in card_str
+
+        # Verify the full comment is preserved (not truncated)
+        assert comment in card_str
+
+        # Verify we can recreate the card without issues
+        assert card.value == value
+        assert card.keyword == keyword
+        assert card.comment == comment
+
+    def test_float_formatting_uses_str_when_shorter(self):
+        """
+        Test that _format_float uses Python's str() representation when it's
+        shorter and more readable than the .16G format.
+        """
+        from astropy.io.fits.card import _format_float
+
+        # Cases where str() should be preferred (shorter and fits in 20 chars)
+        test_cases = [
+            (0.009125, '0.009125'),       # The issue case
+            (1.0, '1.0'),                  # Simple float
+            (0.1, '0.1'),                  # Simple decimal
+            (3.141592653589793, '3.141592653589793'),  # Long but fits
+        ]
+
+        for value, expected in test_cases:
+            result = _format_float(value)
+            assert result == expected, f"Expected {expected}, got {result} for {value}"
+
+        # Cases with exponent notation should be normalized (e -> E)
+        assert _format_float(1e-5) == '1E-05'
+        assert _format_float(1e-10) == '1E-10'
+
 
 class TestRecordValuedKeywordCards(FitsTestCase):
     """
