@@ -419,6 +419,43 @@ class TestDiff(FitsTestCase):
         assert diff.diff_ratio == 0
         assert diff.diff_total == 0
 
+    def test_identical_vla_tables(self):
+        """
+        Regression test for comparing VLA columns with Q format descriptors.
+
+        Ensures that VLA columns using Q format (64-bit descriptors) are
+        correctly identified and compared, preventing false differences when
+        comparing identical files.
+        """
+        # Test with Q format VLAs (64-bit descriptors)
+        c1 = Column("a", format="QD", array=[[0], [0, 0]])
+        c2 = Column("b", format="QI", array=[[1, 2], [3]])
+        c3 = Column("c", format="QE", array=[[1.5], [2.5, 3.5, 4.5]])
+
+        columns = [c1, c2, c3]
+
+        ta = BinTableHDU.from_columns(columns)
+        tb = BinTableHDU.from_columns([c.copy() for c in columns])
+
+        diff = TableDataDiff(ta.data, tb.data)
+        assert diff.identical
+        assert diff.diff_ratio == 0
+        assert diff.diff_total == 0
+
+        # Also test with P format VLAs (32-bit descriptors) for completeness
+        c4 = Column("d", format="PD", array=[[0], [0, 0]])
+        c5 = Column("e", format="PI", array=[[1, 2], [3]])
+
+        columns_p = [c4, c5]
+
+        ta_p = BinTableHDU.from_columns(columns_p)
+        tb_p = BinTableHDU.from_columns([c.copy() for c in columns_p])
+
+        diff_p = TableDataDiff(ta_p.data, tb_p.data)
+        assert diff_p.identical
+        assert diff_p.diff_ratio == 0
+        assert diff_p.diff_total == 0
+
     def test_diff_empty_tables(self):
         """
         Regression test for https://aeon.stsci.edu/ssb/trac/pyfits/ticket/178
@@ -600,6 +637,27 @@ class TestDiff(FitsTestCase):
         assert "...and at 1 more indices.\n Column D data differs in row 0:" in report
         assert "13 different table data element(s) found (65.00% different)" in report
         assert report.count("more indices") == 1
+
+    def test_identical_files_with_vla(self):
+        """
+        Regression test for issue where FITSDiff reports false differences
+        when comparing files with Q-format VLA columns to themselves.
+
+        This test ensures that comparing a file containing variable-length
+        arrays (VLAs) with Q format descriptors to itself correctly reports
+        no differences.
+        """
+        # Create a file with Q-format VLA column
+        col = Column("a", format="QD", array=[[0], [0, 0]])
+        hdu = BinTableHDU.from_columns([col])
+        hdu.writeto(self.temp("vla_test.fits"))
+
+        # Compare the file to itself - should be identical
+        diff = FITSDiff(self.temp("vla_test.fits"), self.temp("vla_test.fits"))
+        assert diff.identical
+
+        report = diff.report()
+        assert "No differences found." in report
 
     def test_identical_files_basic(self):
         """Test identicality of two simple, extensionless files."""
