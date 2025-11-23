@@ -6,7 +6,23 @@
 import inspect
 import types
 import importlib
-from distutils.version import LooseVersion
+
+# Try to import the best available version parsing utility
+# packaging.version is the modern standard (Python 3.4+)
+# pkg_resources.parse_version is from setuptools (widely available)
+# LooseVersion from distutils is deprecated and has bugs
+try:
+    from packaging.version import parse as parse_version
+except ImportError:
+    try:
+        from pkg_resources import parse_version
+    except ImportError:
+        # Fallback to distutils LooseVersion with error handling
+        from distutils.version import LooseVersion
+
+        def parse_version(v):
+            """Wrapper to handle LooseVersion comparison errors."""
+            return LooseVersion(v)
 
 
 __all__ = ['resolve_name', 'minversion', 'find_current_module',
@@ -139,10 +155,26 @@ def minversion(module, version, inclusive=True, version_path='__version__'):
     else:
         have_version = resolve_name(module.__name__, version_path)
 
-    if inclusive:
-        return LooseVersion(have_version) >= LooseVersion(version)
-    else:
-        return LooseVersion(have_version) > LooseVersion(version)
+    try:
+        if inclusive:
+            return parse_version(have_version) >= parse_version(version)
+        else:
+            return parse_version(have_version) > parse_version(version)
+    except TypeError:
+        # If comparison fails (e.g., with LooseVersion comparing
+        # incompatible types like '1.14.3' vs '1.14dev'), fall back
+        # to string comparison as a last resort
+        import warnings
+        warnings.warn(
+            "Failed to compare versions '{0}' and '{1}' using "
+            "standard version parsing. Falling back to string comparison. "
+            "This may give incorrect results for development versions.".format(
+                have_version, version),
+            UserWarning)
+        if inclusive:
+            return str(have_version) >= str(version)
+        else:
+            return str(have_version) > str(version)
 
 
 def find_current_module(depth=1, finddiff=False):
