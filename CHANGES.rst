@@ -235,6 +235,11 @@ astropy.uncertainty
 astropy.units
 ^^^^^^^^^^^^^
 
+- Fixed a bug where ``np.float16`` values were automatically upgraded to
+  ``np.float64`` when creating a ``Quantity``, while other float types
+  (``float32``, ``float64``, ``float128``) were preserved. Now ``float16``
+  and other non-standard float types are preserved correctly. [#6577]
+
 astropy.utils
 ^^^^^^^^^^^^^
 
