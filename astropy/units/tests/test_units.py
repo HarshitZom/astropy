@@ -185,6 +185,16 @@ def test_unknown_unit3():
     assert unit != unit3
     assert not unit.is_equivalent(unit3)
 
+    # Test equality with None (should return False, not raise TypeError)
+    assert (unit == None) is False
+    assert (unit != None) is True
+
+    # Test equality with other non-unit objects that can't be converted to units
+    # Note: comparing with "FOO" would create UnrecognizedUnit("FOO") which equals unit
+    assert (unit == 1) is False
+    assert (unit == []) is False
+    assert (unit == {}) is False
+
     with pytest.raises(ValueError):
         unit._get_converter(unit3)
 
