@@ -2794,3 +2794,65 @@ class TestRecordValuedKeywordCards(FitsTestCase):
         with open(self.temp('mode.fits'), mode=mode) as ff:
             hdu = fits.ImageHDU(data=np.ones(5))
             hdu.writeto(ff)
+
+
+def test_header_fromstring_with_bytes():
+    """Test that Header.fromstring accepts bytes (Python 3 compatibility)."""
+    # Create a minimal FITS header as bytes
+    header_bytes = (
+        b'SIMPLE  =                    T / conforms to FITS standard                      '
+        b'BITPIX  =                    8 / array data type                                '
+        b'NAXIS   =                    0 / number of array dimensions                     '
+        b'EXTEND  =                    T                                                  '
+        b'END                                                                             '
+    )
+
+    header = fits.Header.fromstring(header_bytes)
+
+    assert header['SIMPLE'] is True
+    assert header['BITPIX'] == 8
+    assert header['NAXIS'] == 0
+    assert header['EXTEND'] is True
+
+
+def test_header_fromstring_with_bytes_and_separator():
+    """Test Header.fromstring with bytes input and newline separator."""
+    # Create a header with newline separators as bytes
+    header_bytes = b'SIMPLE  = T\nBITPIX  = 8\nNAXIS   = 0\nEND\n'
+
+    header = fits.Header.fromstring(header_bytes, sep='\n')
+
+    assert header['SIMPLE'] is True
+    assert header['BITPIX'] == 8
+    assert header['NAXIS'] == 0
+
+
+def test_card_fromstring_with_bytes():
+    """Test that Card.fromstring accepts bytes (Python 3 compatibility)."""
+    # Create a simple card as bytes
+    card_bytes = b'SIMPLE  =                    T / conforms to FITS standard                      '
+    card = fits.Card.fromstring(card_bytes)
+
+    assert card.keyword == 'SIMPLE'
+    assert card.value is True
+    assert 'conforms to FITS standard' in card.comment
+
+
+def test_card_fromstring_with_bytes_string_value():
+    """Test Card.fromstring with bytes containing a string value."""
+    card_bytes = b"OBJECT  = 'NGC 1234'           / target name                                   "
+    card = fits.Card.fromstring(card_bytes)
+
+    assert card.keyword == 'OBJECT'
+    assert card.value == 'NGC 1234'
+    assert 'target name' in card.comment
+
+
+def test_card_fromstring_with_bytes_short():
+    """Test Card.fromstring with short bytes input (padding)."""
+    # Create a short card that needs padding
+    card_bytes = b'NAXIS   = 2'
+    card = fits.Card.fromstring(card_bytes)
+
+    assert card.keyword == 'NAXIS'
+    assert card.value == 2
