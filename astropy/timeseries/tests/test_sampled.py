@@ -34,8 +34,9 @@ def test_empty_initialization_invalid():
     ts = TimeSeries()
     with pytest.raises(ValueError) as exc:
         ts['flux'] = [1, 2, 3]
-    assert exc.value.args[0] == ("TimeSeries object is invalid - expected "
-                                 "'time' as the first column but found 'flux'")
+    assert "TimeSeries object is invalid" in exc.value.args[0]
+    assert "'time'" in exc.value.args[0]
+    assert "'flux'" in exc.value.args[0]
 
 
 def test_initialize_only_time():
@@ -366,34 +367,60 @@ def test_required_columns():
 
     with pytest.raises(ValueError) as exc:
         ts.copy().add_column(Column([3, 4, 5], name='c'), index=0)
-    assert exc.value.args[0] == ("TimeSeries object is invalid - expected "
-                                 "'time' as the first column but found 'c'")
+    assert "TimeSeries object is invalid" in exc.value.args[0]
+    assert "'time'" in exc.value.args[0]
+    assert "'c'" in exc.value.args[0]
 
     with pytest.raises(ValueError) as exc:
         ts.copy().add_columns([Column([3, 4, 5], name='d'),
                                Column([3, 4, 5], name='e')], indexes=[0, 1])
-    assert exc.value.args[0] == ("TimeSeries object is invalid - expected "
-                                 "'time' as the first column but found 'd'")
+    assert "TimeSeries object is invalid" in exc.value.args[0]
+    assert "'time'" in exc.value.args[0]
+    assert "'d'" in exc.value.args[0]
 
     with pytest.raises(ValueError) as exc:
         ts.copy().keep_columns(['a', 'b'])
-    assert exc.value.args[0] == ("TimeSeries object is invalid - expected "
-                                 "'time' as the first column but found 'a'")
+    assert "TimeSeries object is invalid" in exc.value.args[0]
+    assert "missing required column: 'time'" in exc.value.args[0]
 
     with pytest.raises(ValueError) as exc:
         ts.copy().remove_column('time')
-    assert exc.value.args[0] == ("TimeSeries object is invalid - expected "
-                                 "'time' as the first column but found 'a'")
+    assert "TimeSeries object is invalid" in exc.value.args[0]
+    assert "missing required column: 'time'" in exc.value.args[0]
 
     with pytest.raises(ValueError) as exc:
         ts.copy().remove_columns(['time', 'a'])
-    assert exc.value.args[0] == ("TimeSeries object is invalid - expected "
-                                 "'time' as the first column but found 'b'")
+    assert "TimeSeries object is invalid" in exc.value.args[0]
+    assert "missing required column: 'time'" in exc.value.args[0]
 
     with pytest.raises(ValueError) as exc:
         ts.copy().rename_column('time', 'banana')
-    assert exc.value.args[0] == ("TimeSeries object is invalid - expected "
-                                 "'time' as the first column but found 'banana'")
+    assert "TimeSeries object is invalid" in exc.value.args[0]
+    assert "missing required column: 'time'" in exc.value.args[0]
+
+
+def test_required_columns_missing():
+    """Test that removing a required column produces a clear error message."""
+
+    # Create a TimeSeries with additional required columns
+    ts = TimeSeries(time=INPUT_TIME, data={'flux': [99.9, 99.8, 99.7]})
+    ts._required_columns = ['time', 'flux']
+
+    # Test removing a single required column
+    with pytest.raises(ValueError) as exc:
+        ts.remove_column('flux')
+    assert "missing required column: 'flux'" in exc.value.args[0]
+    assert "TimeSeries object is invalid" in exc.value.args[0]
+
+    # Test removing multiple required columns
+    ts2 = TimeSeries(time=INPUT_TIME, data={'flux': [99.9, 99.8, 99.7],
+                                            'error': [0.1, 0.2, 0.3]})
+    ts2._required_columns = ['time', 'flux', 'error']
+
+    with pytest.raises(ValueError) as exc:
+        ts2.remove_columns(['flux', 'error'])
+    assert "missing required columns: 'flux', 'error'" in exc.value.args[0]
+    assert "TimeSeries object is invalid" in exc.value.args[0]
 
 
 @pytest.mark.parametrize('cls', [BoxLeastSquares, LombScargle])

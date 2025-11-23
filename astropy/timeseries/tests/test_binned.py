@@ -27,8 +27,9 @@ def test_empty_initialization_invalid():
     ts = BinnedTimeSeries()
     with pytest.raises(ValueError) as exc:
         ts['flux'] = [1, 2, 3]
-    assert exc.value.args[0] == ("BinnedTimeSeries object is invalid - expected "
-                                 "'time_bin_start' as the first column but found 'flux'")
+    assert "BinnedTimeSeries object is invalid" in exc.value.args[0]
+    assert "'time_bin_start'" in exc.value.args[0]
+    assert "'flux'" in exc.value.args[0]
 
 
 def test_initialization_time_bin_invalid():
