@@ -559,6 +559,40 @@ class TestHeaderFunctions(FitsTestCase):
             "CONTINUE  '' / ntlongcommentlongcommentlongcommentlongcomment                   "
         )
 
+    def test_double_single_quote_handling(self):
+        """
+        Regression test for double single-quote ('') handling in FITS cards.
+
+        Tests that strings ending with '' (representing a single quote character)
+        are correctly handled when the card value is long enough to require
+        CONTINUE cards. The issue was that the _words_group function could split
+        in the middle of escaped quotes, breaking the escaping.
+
+        See: https://github.com/astropy/astropy/issues/xxxxx
+        """
+        # Test various lengths where the issue occurred
+        for n in range(60, 70):
+            card1 = fits.Card("CONFIG", "x" * n + "''")
+            card2 = fits.Card.fromstring(str(card1))
+            assert card1.value == card2.value, (
+                f"Failed roundtrip for length {n+2}: "
+                f"{card1.value!r} != {card2.value!r}"
+            )
+
+        # Test with '' in the middle of the string
+        for n in range(50, 70):
+            card1 = fits.Card("CONFIG", "x" * n + "''" + "x" * 10)
+            card2 = fits.Card.fromstring(str(card1))
+            assert card1.value == card2.value, (
+                f"Failed roundtrip for length {n+12} with '' in middle: "
+                f"{card1.value!r} != {card2.value!r}"
+            )
+
+        # Test multiple escaped quotes
+        card1 = fits.Card("TEST", "x" * 60 + "''''" + "x" * 5)
+        card2 = fits.Card.fromstring(str(card1))
+        assert card1.value == card2.value
+
     def test_long_string_value_via_fromstring(self, capsys):
         # long string value via fromstring() method
         c = fits.Card.fromstring(
