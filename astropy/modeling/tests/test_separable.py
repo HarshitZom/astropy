@@ -148,3 +148,41 @@ def test_custom_model_separable():
 
     assert not model_c().separable
     assert np.all(separability_matrix(model_c()) == [True, True])
+
+
+def test_nested_compound_model_separability():
+    """
+    Test that nested CompoundModels maintain correct separability.
+
+    This is a regression test for a bug where nested CompoundModels
+    would have incorrect separability matrices computed. The issue
+    occurred when the `&` operator's _cstack function received a
+    coordinate matrix from a nested CompoundModel and incorrectly
+    overwrote it with all 1s instead of preserving its structure.
+    """
+    # Create a simple nested compound model
+    cm = models.Linear1D(10) & models.Linear1D(5)
+
+    # Verify the nested model itself is separable
+    expected_cm = np.array([[True, False],
+                            [False, True]])
+    assert_allclose(separability_matrix(cm), expected_cm)
+
+    # Create a non-nested compound model for comparison
+    direct = models.Pix2Sky_TAN() & models.Linear1D(10) & models.Linear1D(5)
+    expected_direct = np.array([[True, True, False, False],
+                                [True, True, False, False],
+                                [False, False, True, False],
+                                [False, False, False, True]])
+    assert_allclose(separability_matrix(direct), expected_direct)
+
+    # Now test the nested version - this was the bug case
+    nested = models.Pix2Sky_TAN() & cm
+    expected_nested = np.array([[True, True, False, False],
+                                [True, True, False, False],
+                                [False, False, True, False],
+                                [False, False, False, True]])
+    assert_allclose(separability_matrix(nested), expected_nested)
+
+    # The nested and direct versions should produce identical results
+    assert_allclose(separability_matrix(nested), separability_matrix(direct))
