@@ -245,3 +245,76 @@ def test_get_lines_from_qdp(tmp_path):
         assert file_output[i] == line
         assert list_output[i] == line
         assert text_output[i] == line
+
+
+def test_lowercase_commands(tmp_path):
+    """Test that QDP commands are case-insensitive."""
+    example_qdp_lower = """
+    read serr 1 2
+    1 0.5 1 0.5
+    """
+
+    path = str(tmp_path / "test_lower.qdp")
+    with open(path, "w") as fp:
+        print(example_qdp_lower, file=fp)
+
+    # Should not raise ValueError
+    table = _read_table_qdp(path, table_id=0)
+
+    # Check that the table was read correctly with error columns
+    assert len(table.colnames) == 4
+    assert "col1" in table.colnames
+    assert "col1_err" in table.colnames
+    assert "col2" in table.colnames
+    assert "col2_err" in table.colnames
+    assert np.isclose(table["col1"][0], 1)
+    assert np.isclose(table["col1_err"][0], 0.5)
+    assert np.isclose(table["col2"][0], 1)
+    assert np.isclose(table["col2_err"][0], 0.5)
+
+
+def test_mixed_case_commands(tmp_path):
+    """Test that QDP commands work with mixed case."""
+    example_qdp_mixed = """
+    ReAd TeRr 1
+    ReAd SeRr 2
+    1 0.5 0.3 2 1.0
+    """
+
+    path = str(tmp_path / "test_mixed.qdp")
+    with open(path, "w") as fp:
+        print(example_qdp_mixed, file=fp)
+
+    # Should not raise ValueError
+    table = _read_table_qdp(path, table_id=0)
+
+    # Check that the table was read correctly with error columns
+    assert len(table.colnames) == 5
+    assert "col1" in table.colnames
+    assert "col1_perr" in table.colnames
+    assert "col1_nerr" in table.colnames
+    assert "col2" in table.colnames
+    assert "col2_err" in table.colnames
+
+
+def test_lowercase_terr_command(tmp_path):
+    """Test lowercase TERR command specifically."""
+    example_qdp = """
+    read terr 1
+    1 0.5 0.3
+    """
+
+    path = str(tmp_path / "test_terr.qdp")
+    with open(path, "w") as fp:
+        print(example_qdp, file=fp)
+
+    table = _read_table_qdp(path, table_id=0)
+
+    # Check that the table has the correct columns
+    assert len(table.colnames) == 3
+    assert "col1" in table.colnames
+    assert "col1_perr" in table.colnames
+    assert "col1_nerr" in table.colnames
+    assert np.isclose(table["col1"][0], 1)
+    assert np.isclose(table["col1_perr"][0], 0.5)
+    assert np.isclose(table["col1_nerr"][0], 0.3)
